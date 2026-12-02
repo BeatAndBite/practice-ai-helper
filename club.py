@@ -84,9 +84,10 @@ def make_booking(hall, tariff, hours, computers, returning, has_steam, day, star
 def booking_summary(booking):
     start = datetime.fromisoformat(booking["start_at"])
     end = datetime.fromisoformat(booking["end_at"])
+    hall = HALLS[booking["hall"]][0]
     discount = f" Скидка — {booking['discount']} ₽." if booking["discount"] else ""
     return (
-        f"{HALLS[booking['hall']][0].capitalize()}, {TARIFFS[booking['tariff']].lower()}, "
+        f"{hall[0].upper() + hall[1:]}, {TARIFFS[booking['tariff']].lower()}, "
         f"{booking['computers']} ПК. {start:%d.%m.%Y %H:%M} — {end:%d.%m.%Y %H:%M} МСК. "
         f"Итого **{booking['total']} ₽**.{discount}"
     )
