@@ -6,6 +6,7 @@ import os
 import re
 from contextlib import closing
 from datetime import datetime
+from time import sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -19,7 +20,7 @@ from club import CLUB_TZ, KNOWLEDGE, booking_summary, calculate_price, make_book
 
 
 log = logging.getLogger(__name__)
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODEL = "gemini-3.1-flash-lite"
 ROUTES = ["info", "price", "packages", "booking", "availability", "games", "cancel", "other"]
 CODE = re.compile(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", re.I)
 FALLBACK = "Сейчас не получается проверить ответ. Попробуйте отправить вопрос ещё раз."
@@ -82,23 +83,27 @@ def gemini(instruction, data, *, schema=None, tools=(), force=False):
         request["tools"] = [{"functionDeclarations": [TOOLS[name] for name in tools]}]
         if force:
             request["toolConfig"] = {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": list(tools)}}
-    try:
-        response = post_json(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{os.getenv('GEMINI_MODEL', MODEL)}:generateContent",
-            request, {"x-goog-api-key": key},
-        )
-    except HTTPError as exc:
-        details = {}
+    model = os.getenv("GEMINI_MODEL", MODEL)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    for attempt in range(2):
         try:
-            details = json.load(exc).get("error", {})
-        except (ValueError, OSError):
-            pass
-        reason = " ".join(
-            item.get("reason", "") for item in details.get("details", []) if isinstance(item, dict)
-        )
-        message = str(details.get("message", "")).replace(key, "[redacted]")[:240]
-        log.warning("Gemini HTTP %s %s %s — %s", exc.code, details.get("status", ""), reason, message)
-        raise
+            response = post_json(url, request, {"x-goog-api-key": key})
+            break
+        except HTTPError as exc:
+            if attempt == 0 and exc.code in {502, 503, 504}:
+                sleep(0.5)
+                continue
+            details = {}
+            try:
+                details = json.load(exc).get("error", {})
+            except (ValueError, OSError):
+                pass
+            reason = " ".join(
+                item.get("reason", "") for item in details.get("details", []) if isinstance(item, dict)
+            )
+            message = str(details.get("message", "")).replace(key, "[redacted]")[:240]
+            log.warning("Gemini HTTP %s %s %s — %s", exc.code, details.get("status", ""), reason, message)
+            raise
     parts = response["candidates"][0]["content"]["parts"]
     calls = [part["functionCall"] for part in parts if "functionCall" in part]
     answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
