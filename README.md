@@ -31,6 +31,7 @@
 |---|---|
 | `GOOGLE_API_KEY` | Ключ Gemini. Также поддерживается имя `GEMINI_API_KEY`. |
 | `DATABASE_URL` | Строка подключения к Supabase через Transaction pooler. Замените пользователя `postgres.<project-ref>` на `club_booking_runtime.<project-ref>` и укажите пароль этой роли. |
+| `PGSSLROOTCERT` | Путь к корневому сертификату из [настроек Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement). С ним приложение проверяет сервер при подключении. |
 
 Локально переменные можно задать в `.env`. В Render их нужно добавить на вкладке **Environment**. Ключи хранятся на сервере и исключены из Git.
 
@@ -39,7 +40,7 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Чат откроется на `http://localhost:7860`. Для Render используется Python Web Service с командами `pip install -r requirements.txt` и `python app.py`. Приложение берёт порт из переменной `PORT`. Модель можно задать через `GEMINI_MODEL`.
+Чат откроется на `http://localhost:7860`. В Render Python Web Service устанавливает зависимости и скачивает сертификат Supabase при сборке, затем запускает `python app.py`. Приложение берёт порт из переменной `PORT`. Модель можно задать через `GEMINI_MODEL`.
 
 ## Правила клубной записи
 

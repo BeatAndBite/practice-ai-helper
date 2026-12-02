@@ -97,7 +97,8 @@ def gemini(instruction, data, *, schema=None, tools=(), force=False):
 
 def database(action, booking=None, booking_id=None):
     with closing(psycopg2.connect(
-        os.environ["DATABASE_URL"], connect_timeout=6, sslmode="verify-full", sslrootcert="system",
+        os.environ["DATABASE_URL"], connect_timeout=6, sslmode="verify-full",
+        sslrootcert=os.getenv("PGSSLROOTCERT", "system"),
     )) as connection:
         with connection, connection.cursor() as cursor:
             cursor.execute(
