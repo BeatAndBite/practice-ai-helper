@@ -6,6 +6,7 @@ import os
 import re
 from contextlib import closing
 from datetime import datetime
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -81,10 +82,23 @@ def gemini(instruction, data, *, schema=None, tools=(), force=False):
         request["tools"] = [{"functionDeclarations": [TOOLS[name] for name in tools]}]
         if force:
             request["toolConfig"] = {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": list(tools)}}
-    response = post_json(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{os.getenv('GEMINI_MODEL', MODEL)}:generateContent",
-        request, {"x-goog-api-key": key},
-    )
+    try:
+        response = post_json(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{os.getenv('GEMINI_MODEL', MODEL)}:generateContent",
+            request, {"x-goog-api-key": key},
+        )
+    except HTTPError as exc:
+        details = {}
+        try:
+            details = json.load(exc).get("error", {})
+        except (ValueError, OSError):
+            pass
+        reason = " ".join(
+            item.get("reason", "") for item in details.get("details", []) if isinstance(item, dict)
+        )
+        message = str(details.get("message", "")).replace(key, "[redacted]")[:240]
+        log.warning("Gemini HTTP %s %s %s — %s", exc.code, details.get("status", ""), reason, message)
+        raise
     parts = response["candidates"][0]["content"]["parts"]
     calls = [part["functionCall"] for part in parts if "functionCall" in part]
     answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
@@ -290,3 +304,4 @@ if __name__ == "__main__":
         server_name="0.0.0.0", server_port=int(os.getenv("PORT", "7860")), show_error=False,
         theme=gr.themes.Soft(primary_hue="violet", neutral_hue="slate"),
     )
+
